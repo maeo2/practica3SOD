@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Energy Prediction</title>
+
+    <!-- Bootstrap 5 (solo CSS) desde CDN -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+        crossorigin="anonymous">
+
+    <style>
+        /* ---------- Paleta ---------- */
+        :root {
+            --fondo: #eef2ef;
+            --tinta: #16302b;
+            --tinta-suave: #4d625d;
+            --principal: #0f5c52;
+            --principal-oscuro: #0a4139;
+            --acento: #f2b134;
+            --linea: #d5dfda;
+            --error-fondo: #fdecea;
+            --error-texto: #8a1f17;
+        }
+
+        body {
+            background: var(--fondo);
+            color: var(--tinta);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        /* ---------- Cabecera ---------- */
+        .cabecera {
+            background: var(--principal-oscuro);
+            color: #fff;
+            border-bottom: 4px solid var(--acento);
+        }
+        .cabecera .icono {
+            width: 2.5rem;
+            height: 2.5rem;
+            flex-shrink: 0;
+        }
+        .cabecera p {
+            color: #c5dad5;
+        }
+
+        /* ---------- Tarjetas ---------- */
+        .panel {
+            background: #fff;
+            border: 1px solid var(--linea);
+            border-radius: 0.75rem;
+        }
+
+        /* ---------- Valor de la predicción ---------- */
+        .valor {
+            font-size: clamp(3rem, 12vw, 5.5rem);
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+            color: var(--principal);
+            word-break: break-all;
+        }
+
+        /* ---------- Botón ---------- */
+        .btn-prediccion {
+            background: var(--principal);
+            border-color: var(--principal);
+            color: #fff;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+        }
+        .btn-prediccion:hover:not(:disabled),
+        .btn-prediccion:focus-visible {
+            background: var(--principal-oscuro);
+            border-color: var(--principal-oscuro);
+            color: #fff;
+        }
+        .btn-prediccion:focus-visible {
+            outline: 3px solid var(--acento);
+            outline-offset: 2px;
+        }
+        .btn-prediccion:disabled {
+            background: var(--principal);
+            border-color: var(--principal);
+            color: #fff;
+            opacity: 0.75;
+        }
+
+        /* ---------- Trazabilidad ---------- */
+        .id-codigo {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.9rem;
+            word-break: break-all;
+            background: var(--fondo);
+            border-radius: 0.375rem;
+            padding: 0.4rem 0.6rem;
+        }
+        .etiqueta {
+            color: var(--tinta-suave);
+            font-size: 0.875rem;
+        }
+
+        /* ---------- Error ---------- */
+        .aviso-error {
+            background: var(--error-fondo);
+            color: var(--error-texto);
+            border: 1px solid #f0b8b3;
+            border-radius: 0.5rem;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .spinner-border {
+                animation-duration: 2s;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ===== Cabecera ===== -->
+    <header class="cabecera py-4">
+        <div class="container d-flex align-items-center gap-3">
+            <!-- Icono: rayo -->
+            <svg class="icono" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="#f2b134"/>
+            </svg>
+            <div>
+                <h1 class="h4 mb-0">Predicción de consumo energético</h1>
+                <p class="mb-0 small">Estimación obtenida con el modelo de inteligencia artificial</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-4 py-md-5">
+        <div class="row g-4">
+
+            <!-- ===== Columna principal: predicción ===== -->
+            <section class="col-12 col-lg-7" aria-labelledby="titulo-prediccion">
+                <div class="panel p-4 p-md-5 h-100">
+
+                    <h2 id="titulo-prediccion" class="h5 mb-4">Resultado de la predicción</h2>
+
+                    <!-- Estado inicial -->
+                    <div id="estado-inicial" class="py-4">
+                        <p class="fs-5 mb-1">Todavía no has solicitado ninguna predicción.</p>
+                        <p class="etiqueta mb-0">Pulsa el botón para obtener datos nuevos y calcular la predicción.</p>
+                    </div>
+
+                    <!-- Estado de carga -->
+                    <div id="estado-carga" class="py-4 d-none d-flex align-items-center gap-3">
+                        <div class="spinner-border text-success" role="status" aria-hidden="true"></div>
+                        <p class="fs-5 mb-0">Obteniendo datos y calculando la predicción…</p>
+                    </div>
+
+                    <!-- Estado de error -->
+                    <div id="estado-error" class="aviso-error p-3 d-none" role="alert">
+                        <p class="fw-semibold mb-1" id="error-titulo"></p>
+                        <p class="mb-0" id="error-detalle"></p>
+                    </div>
+
+                    <!-- Estado con resultado -->
+                    <div id="estado-resultado" class="py-2 d-none">
+                        <p class="etiqueta mb-2">Valor predicho</p>
+                        <p class="valor mb-4" id="valor-prediccion"></p>
+
+                        <p class="etiqueta mb-1">Generada el</p>
+                        <p class="fs-5 mb-0" id="fecha-prediccion"></p>
+                    </div>
+
+                    <!-- Botón -->
+                    <div class="mt-4">
+                        <button id="boton-prediccion" type="button" class="btn btn-prediccion" onclick="predict()">
+                            Solicitar predicción
+                        </button>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- ===== Columna lateral: trazabilidad ===== -->
+            <aside class="col-12 col-lg-5" aria-labelledby="titulo-trazabilidad">
+                <div class="panel p-4 h-100">
+
+                    <h2 id="titulo-trazabilidad" class="h5 mb-3">Trazabilidad</h2>
+                    <p class="etiqueta">
+                        Identificadores con los que se guardaron los datos y la predicción en la base de datos.
+                    </p>
+
+                    <div class="mb-3">
+                        <p class="etiqueta mb-1">Identificador de los datos</p>
+                        <p class="id-codigo mb-0" id="id-datos">—</p>
+                    </div>
+
+                    <div>
+                        <p class="etiqueta mb-1">Identificador de la predicción</p>
+                        <p class="id-codigo mb-0" id="id-prediccion">—</p>
+                    </div>
+
+                </div>
+            </aside>
+
+        </div>
+    </main>
+
+    <script>
+        // URL y método del orquestador (contrato: POST /executions)
+        const URL_ORQUESTADOR = "http://localhost:8080/executions";
+
+        // Mostrar solo uno de los estados del panel principal
+        function mostrarEstado(nombre) {
+            const estados = ["inicial", "carga", "error", "resultado"];
+
+            for (const estado of estados) {
+                const elemento = document.getElementById("estado-" + estado);
+                elemento.classList.toggle("d-none", estado !== nombre);
+            }
+        }
+
+        // Activar o desactivar el botón mientras se procesa la petición
+        function bloquearBoton(bloqueado) {
+            const boton = document.getElementById("boton-prediccion");
+            boton.disabled = bloqueado;
+            boton.textContent = bloqueado ? "Procesando…" : "Solicitar predicción";
+        }
+
+        // Mostrar un mensaje de error comprensible
+        function mostrarError(titulo, detalle) {
+            document.getElementById("error-titulo").textContent = titulo;
+            document.getElementById("error-detalle").textContent = detalle;
+            mostrarEstado("error");
+        }
+
+        // Traducir el código HTTP a un mensaje para el usuario
+        function mensajeParaEstado(codigo) {
+            if (codigo === 502) {
+                return "Uno de los servicios (adquisición o predicción) ha devuelto un error. Inténtalo de nuevo en unos segundos.";
+            }
+            if (codigo === 504) {
+                return "El servidor ha tardado demasiado en responder. Inténtalo de nuevo más tarde.";
+            }
+            if (codigo >= 500) {
+                return "Se ha producido un error interno en el servidor.";
+            }
+            return "El servidor ha rechazado la petición.";
+        }
+
+        // Formato del valor: dos decimales (solo visual, el valor no se altera)
+        function formatearValor(valor) {
+            return Number(valor).toLocaleString("es-ES", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        // Fecha y hora legibles en la zona horaria local del usuario
+        function formatearFecha(texto) {
+            const fecha = new Date(texto);
+
+            if (Number.isNaN(fecha.getTime())) {
+                return texto;
+            }
+
+            return fecha.toLocaleString("es-ES", {
+                dateStyle: "full",
+                timeStyle: "medium"
+            });
+        }
+
+        // Pintar la respuesta del orquestador
+        function mostrarResultado(data) {
+            document.getElementById("valor-prediccion").textContent = formatearValor(data.prediction);
+            document.getElementById("fecha-prediccion").textContent = formatearFecha(data.timestamp);
+            document.getElementById("id-datos").textContent = data.dataId;
+            document.getElementById("id-prediccion").textContent = data.predictionId;
+            mostrarEstado("resultado");
+        }
+
+        // Comprobar que la respuesta tiene los campos del contrato
+        function respuestaValida(data) {
+            return data !== null
+                && typeof data === "object"
+                && typeof data.prediction === "number"
+                && Number.isFinite(data.prediction)
+                && Boolean(data.dataId)
+                && Boolean(data.predictionId)
+                && Boolean(data.timestamp);
+        }
+
+        // Solicitar una predicción al orquestador
+        async function predict() {
+            bloquearBoton(true);
+            mostrarEstado("carga");
+
+            try {
+                const response = await fetch(URL_ORQUESTADOR, { method: "POST" });
+
+                if (!response.ok) {
+                    mostrarError(
+                        "No se pudo obtener la predicción (error " + response.status + ")",
+                        mensajeParaEstado(response.status)
+                    );
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (!respuestaValida(data)) {
+                    mostrarError(
+                        "Respuesta inesperada",
+                        "El servidor ha respondido, pero los datos no tienen el formato esperado."
+                    );
+                    return;
+                }
+
+                mostrarResultado(data);
+
+            } catch (error) {
+                console.error(error);
+                mostrarError(
+                    "No se pudo conectar con el servidor",
+                    "Comprueba que los servicios están en marcha y vuelve a intentarlo."
+                );
+
+            } finally {
+                bloquearBoton(false);
+            }
+        }
+    </script>
+
+</body>
+</html>
